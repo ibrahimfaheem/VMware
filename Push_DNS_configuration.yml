@@ -1,0 +1,46 @@
+---
+- name: Push DNS Configuration to Linux VMs
+  hosts: all
+  become: true # Required for modifying network configurations
+  vars:
+    # Define your primary and secondary DNS servers
+    dns_servers:
+      - "8.8.8.8"
+      - "8.8.4.4"
+    # Define your search domains
+    dns_search_domains:
+      - "yourdomain.local"
+      - "sub.yourdomain.local"
+
+  tasks:
+    # ----------------------------------------------------------------
+    # Method 1: NetworkManager (Modern RHEL/CentOS/Rocky/Fedora/Ubuntu)
+    # ----------------------------------------------------------------
+    - name: Check if NetworkManager is active
+      ansible.builtin.ansible.builtin.service_facts:
+
+    - name: Configure DNS via NetworkManager
+      community.general.nmcli:
+        conn_name: "{{ ansible_default_ipv4.interface }}"
+        dns4: "{{ dns_servers }}"
+        dns4_search: "{{ dns_search_domains }}"
+        state: present
+      register: nmcli_result
+      when: "'NetworkManager.service' in services and services['NetworkManager.service'].state == 'running'"
+
+    - name: Reload network connection to apply DNS changes
+      ansible.builtin.command: "nmcli connection up {{ ansible_default_ipv4.interface }}"
+      changed_when: true
+      when: nmcli_result.changed
+
+    # ----------------------------------------------------------------
+    # Method 2: Fallback direct /etc/resolv.conf modification
+    # ----------------------------------------------------------------
+    - name: Configure /etc/resolv.conf directly (Fallback)
+      ansible.builtin.template:
+        src: resolv.conf.j2
+        dest: /etc/resolv.conf
+        owner: root
+        group: root
+        mode: '0644'
+      when: "'NetworkManager.service' not in services or services['NetworkManager.service'].state != 'running'"

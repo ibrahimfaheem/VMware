@@ -1,0 +1,27 @@
+---
+- hosts: all
+  connection: local
+  gather_facts: false
+
+  tasks:
+      - name: Power Off the virtual machine
+        vmware_guest:
+            hostname: "{{ vcsa_system_name }}"
+            username: "{{ vcsa_sso_username }}"
+            password: "{{ vcsa_sso_password }}"
+            validate_certs: "{{ vcsa_validate_certs | default ('Yes') }}"
+            datacenter: "{{ datacenter_name }}"
+            name: "{{ vm_name }}"
+            state: poweredoff
+        delegate_to: localhost
+
+      - name: Delete the virtual machine
+        vmware_guest:
+            hostname: "{{ vcsa_system_name }}"
+            username: "{{ vcsa_sso_username }}"
+            password: "{{ vcsa_sso_password }}"
+            validate_certs: "{{ vcsa_validate_certs | default ('Yes') }}"
+            datacenter: "{{ datacenter_name }}"
+            name: "{{ vm_name }}"
+            state: absent
+        delegate_to: localhost
